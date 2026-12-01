@@ -13,7 +13,11 @@ Menghasilkan `hf_space/` berisi demo Gradio minimal:
 
 Pemakaian:
     python scripts/build_hf_space.py
-    hf upload MrFozan/fozan-mini-demo hf_space --repo-type space
+    hf repo create MrFozan/fozan-mini-demo-gradio --type space --sdk gradio
+    hf upload MrFozan/fozan-mini-demo-gradio hf_space --repo-type space
+
+Catatan: hosting Space Gradio di cpu-basic gratis membutuhkan PRO.
+Demo utama proyek ini memakai Space statis (scripts/build_hf_static_space.py).
 """
 from __future__ import annotations
 
@@ -115,7 +119,8 @@ def main() -> None:
     print(f"\nSelesai: {out}")
     print(f"Ukuran : {total / 1024 / 1024:.2f} MB")
     print("\nUpload:")
-    print("  hf upload MrFozan/fozan-mini-demo hf_space --repo-type space")
+    print("  hf repo create MrFozan/fozan-mini-demo-gradio --type space --sdk gradio")
+    print("  hf upload MrFozan/fozan-mini-demo-gradio hf_space --repo-type space")
 
 
 if __name__ == "__main__":
