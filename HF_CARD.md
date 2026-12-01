@@ -16,6 +16,7 @@ tags:
 # Fozan Mini
 
 [![GitHub](https://img.shields.io/badge/GitHub-source-181717?logo=github)](https://github.com/mahakammoonlightstudio-beep/llm-fozan)
+[![Dataset](https://img.shields.io/badge/%F0%9F%93%9A-Dataset-ffd21e)](https://huggingface.co/datasets/MrFozan/fozan-mini-dataset)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/mahakammoonlightstudio-beep/llm-fozan/blob/main/LICENSE)
 
 Mini-LLM **735.232 parameter** yang dilatih **dari nol** di CPU laptop
@@ -61,6 +62,11 @@ Semua jawaban sengaja pendek (rata-rata 60 karakter) supaya model kecil ini
 mudah meniru gayanya. Dataset matematika (56 contoh) disisihkan di
 `data/disabled/` agar tidak mendominasi gaya jawaban. Lihat repositori
 GitHub untuk data lengkap dan analisis kegagalan pipeline sebelumnya.
+
+Dataset yang sama tersedia dalam format Hugging Face Datasets (198 train /
+27 validation, field `messages` siap pakai):
+
+**📚 https://huggingface.co/datasets/MrFozan/fozan-mini-dataset**
 
 ## Cara pakai
 
@@ -151,12 +157,15 @@ Checkpoint yang diunggah adalah EMA dari epoch 52 yang dipilih berdasarkan
 skor probe generasi (3/8), bukan val loss terendah. DPO dan RL adalah
 eksperimen opsional; lihat GitHub untuk detail dan angka lengkap.
 
-## Repositori
+## Repositori dan dataset
 
-Kode lengkap, dataset, evaluasi, dan analisis kegagalan pipeline versi
-sebelumnya:
+Kode lengkap, evaluasi, dan analisis kegagalan pipeline versi sebelumnya:
 
 **https://github.com/mahakammoonlightstudio-beep/llm-fozan**
+
+Dataset percakapan (format `messages`):
+
+**https://huggingface.co/datasets/MrFozan/fozan-mini-dataset**
 
 ## 🤝 Dukung perkembangan Fozan
 

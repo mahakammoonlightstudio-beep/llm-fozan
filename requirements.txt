@@ -3,5 +3,8 @@
 
 torch>=2.1
 
+# Untuk export model.safetensors / upload Hugging Face
+safetensors>=0.4
+
 # Opsional: hanya untuk demo web (app.py)
-# gradio>=4.0
+# gradio>=5.0

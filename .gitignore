@@ -10,6 +10,8 @@ venv/
 
 # Generated / local
 hf_repo/
+hf_dataset/
+hf_space/
 *.log
 .env
 
