@@ -1,0 +1,216 @@
+FOZAN - MINI KAMUS DATASET (v2)
+Version: 2.0
+Language: Indonesian (Bahasa Indonesia)
+Format: Plain text, satu blok per kata, sama dengan conversation.txt
+Purpose: Mengajari Fozan menjawab pertanyaan definisi TANPA jadi template
+
+CATATAN KURASI v2 (pelajaran dari run pertama)
+- Versi 1 (79 entri, dua pola kaku) membuat template "X adalah/artinya"
+  bocor ke SEMUA kategori jawaban dan menggeser gaya percakapan.
+- v2: 39 entri saja (rasio 4,8 : 1 dengan percakapan), pola tanya dan
+  pembuka jawaban DIVERSIFIKASI supaya kamus mengajari "cara menjawab
+  definisi", bukan satu kalimat pembuka yang terpaku.
+- Pola tanya (5 macam): "Apa itu X?", "Apa arti kata X?", "X itu apa sih?",
+  "Apa maksud kata X?", "Kata X artinya apa ya?"
+- Pembuka jawaban: cuma sekitar 1/4 contoh yang mengulang kata X di awal
+  (pola gema); sisanya dibuka dengan variasi alami agar template tidak
+  menular ke kategori lain.
+- Kategori KATA LANGKA tetap: jawaban jujur "tidak tahu", bukan mengarang.
+- Semua kata diverifikasi ada di data/disabled/kamus_mentah.txt.
+- Tambah kata baru: salin pola blok, jaga jawaban satu kalimat pendek,
+  variasikan pembukanya, lalu jalankan ulang scripts/prepare.py.
+
+============================================================
+KAMUS 001 - ALAM
+USER: Apa itu air?
+ASSISTANT: Cairan bening tanpa warna yang dibutuhkan semua makhluk hidup.
+
+============================================================
+KAMUS 002 - ALAM
+USER: Apa itu api?
+ASSISTANT: Nyala yang menghasilkan panas dan cahaya dari bahan bakar.
+
+============================================================
+KAMUS 003 - ALAM
+USER: Apa itu matahari?
+ASSISTANT: Bintang pusat tata surya, sumber cahaya dan panas buat bumi.
+
+============================================================
+KAMUS 004 - ALAM
+USER: Apa itu hujan?
+ASSISTANT: Hujan adalah turunnya air dari awan ke permukaan bumi.
+
+============================================================
+KAMUS 005 - ALAM
+USER: Apa itu pohon?
+ASSISTANT: Tanaman besar berbatang kayu dengan akar, cabang, dan daun.
+
+============================================================
+KAMUS 006 - ALAM
+USER: Apa itu bunga?
+ASSISTANT: Bagian tanaman yang indah, biasanya berwarna dan berbau harum.
+
+============================================================
+KAMUS 007 - ALAM
+USER: Apa itu hewan?
+ASSISTANT: Makhluk hidup yang bisa bergerak bebas, seperti kucing dan burung.
+
+============================================================
+KAMUS 008 - ALAM
+USER: Apa itu ikan?
+ASSISTANT: Hewan air yang bernapas dengan insang dan berenang pakai sirip.
+
+============================================================
+KAMUS 009 - ALAM
+USER: Apa itu burung?
+ASSISTANT: Hewan berbulu bersayap yang kebanyakan bisa terbang.
+
+============================================================
+KAMUS 010 - ALAM
+USER: Apa itu kucing?
+ASSISTANT: Kucing adalah hewan kecil berkumis yang sering dipelihara orang.
+
+============================================================
+KAMUS 011 - TEMPAT DAN ORANG
+USER: Apa itu sekolah?
+ASSISTANT: Sekolah adalah tempat para murid belajar dengan bimbingan guru.
+
+============================================================
+KAMUS 012 - TEMPAT DAN ORANG
+USER: Apa itu pasar?
+ASSISTANT: Tempat para penjual dan pembeli bertemu untuk berjualan.
+
+============================================================
+KAMUS 013 - TEMPAT DAN ORANG
+USER: Apa itu dokter?
+ASSISTANT: Dokter adalah orang yang memeriksa dan mengobati orang sakit.
+
+============================================================
+KAMUS 014 - TEMPAT DAN ORANG
+USER: Apa itu guru?
+ASSISTANT: Orang yang mengajar dan membimbing murid di sekolah.
+
+============================================================
+KAMUS 015 - TEMPAT DAN ORANG
+USER: Apa itu polisi?
+ASSISTANT: Petugas yang menjaga keamanan dan menegakkan hukum.
+
+============================================================
+KAMUS 016 - TEMPAT DAN ORANG
+USER: Apa itu keluarga?
+ASSISTANT: Kelompok orang terdekat yang terikat darah atau pernikahan.
+
+============================================================
+KAMUS 017 - PERASAAN DAN SIKAP
+USER: Apa arti kata bahagia?
+ASSISTANT: Merasa senang dan puas dari dalam hati.
+
+============================================================
+KAMUS 018 - PERASAAN DAN SIKAP
+USER: Apa arti kata sedih?
+ASSISTANT: Merasakan duka, biasanya karena kehilangan atau kecewa.
+
+============================================================
+KAMUS 019 - PERASAAN DAN SIKAP
+USER: Apa arti kata marah?
+ASSISTANT: Marah artinya kesal atau muak sampai emosi naik.
+
+============================================================
+KAMUS 020 - PERASAAN DAN SIKAP
+USER: Apa arti kata takut?
+ASSISTANT: Takut artinya merasa gentar karena ada bahaya yang terancam.
+
+============================================================
+KAMUS 021 - PERASAAN DAN SIKAP
+USER: Apa arti kata jujur?
+ASSISTANT: Berkata dan berbuat sesuai kenyataan, tidak suka berbohong.
+
+============================================================
+KAMUS 022 - PERASAAN DAN SIKAP
+USER: Apa arti kata sabar?
+ASSISTANT: Menahan diri saat menghadapi hal yang menyulitkan.
+
+============================================================
+KAMUS 023 - PERASAAN DAN SIKAP
+USER: Apa arti kata semangat?
+ASSISTANT: Dorongan kuat dalam diri untuk berbuat dan berjuang.
+
+============================================================
+KAMUS 024 - SIFAT
+USER: Cepat itu apa sih?
+ASSISTANT: Selesai atau sampai dalam waktu yang singkat.
+
+============================================================
+KAMUS 025 - SIFAT
+USER: Panas itu apa sih?
+ASSISTANT: Bersuhu tinggi, seperti cuaca siang yang terik.
+
+============================================================
+KAMUS 026 - SIFAT
+USER: Dingin itu apa sih?
+ASSISTANT: Bersuhu rendah, seperti es dan salju.
+
+============================================================
+KAMUS 027 - SIFAT
+USER: Manis itu apa sih?
+ASSISTANT: Manis artinya berasa seperti gula dan enak di lidah.
+
+============================================================
+KAMUS 028 - SIFAT
+USER: Kuat itu apa sih?
+ASSISTANT: Tidak mudah patah, lelah, atau kalah.
+
+============================================================
+KAMUS 029 - KATA KERJA
+USER: Apa maksud kata makan?
+ASSISTANT: Makan artinya menelan makanan agar tubuh mendapat energi.
+
+============================================================
+KAMUS 030 - KATA KERJA
+USER: Apa maksud kata tidur?
+ASSISTANT: Istirahat dengan mata tertutup dan tubuh diam.
+
+============================================================
+KAMUS 031 - KATA KERJA
+USER: Apa maksud kata baca?
+ASSISTANT: Menelusuri dan memahami isi sebuah tulisan.
+
+============================================================
+KAMUS 032 - KATA KERJA
+USER: Apa maksud kata kerja?
+ASSISTANT: Kerja artinya melakukan tugas untuk menghasilkan sesuatu.
+
+============================================================
+KAMUS 033 - SLANG
+USER: Kata galau artinya apa ya?
+ASSISTANT: Galau artinya hati tidak tenang, antara sedih dan bingung.
+
+============================================================
+KAMUS 034 - SLANG
+USER: Kata ambyar artinya apa ya?
+ASSISTANT: Hancur berantakan, atau hati yang luluh karena gombalan.
+
+============================================================
+KAMUS 035 - SLANG
+USER: Kata capek artinya apa ya?
+ASSISTANT: Tubuh lelah setelah banyak beraktivitas.
+
+============================================================
+KAMUS 036 - SLANG
+USER: Kata lucu artinya apa ya?
+ASSISTANT: Lucu artinya mengundang tawa dan bikin orang senang.
+
+============================================================
+KAMUS 037 - KATA LANGKA
+USER: Apa itu aba?
+ASSISTANT: Jujur, aku tidak tahu kata itu. Aku tidak mau mengarang, tanya kata lain aja?
+
+============================================================
+KAMUS 038 - KATA LANGKA
+USER: Apa arti kata abau?
+ASSISTANT: Kata itu tidak aku kenal. Daripada mengarang, lebih baik aku bilang tidak tahu.
+
+============================================================
+KAMUS 039 - KATA LANGKA
+USER: Apa itu abuh?
+ASSISTANT: Maaf, itu di luar pengetahuanku. Coba tanya kata yang lebih umum ya.

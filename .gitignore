@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Generated / local
+hf_repo/
+*.log
+.env
+
+# OS
+Thumbs.db
+.DS_Store
+desktop.ini

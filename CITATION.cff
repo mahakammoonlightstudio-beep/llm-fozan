@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "Kalau kamu memakai Fozan Mini, kutip repositori ini."
+title: "Fozan Mini LLM"
+abstract: >-
+  Mini-LLM 735.232 parameter yang dilatih dari nol di CPU dengan dataset
+  percakapan bahasa Indonesia. Arsitektur RoPE + GQA + SwiGLU + RMSNorm,
+  open source di bawah lisensi MIT.
+authors:
+  - name: "Mahakam Moonlight Studio"
+    website: "https://github.com/mahakammoonlightstudio-beep"
+repository-code: "https://github.com/mahakammoonlightstudio-beep/llm-fozan"
+url: "https://github.com/mahakammoonlightstudio-beep/llm-fozan"
+license: MIT
+version: "2.0.0"
+date-released: "2026-12-01"
+keywords:
+  - text-generation
+  - indonesian
+  - character-level
+  - from-scratch
+  - cpu
+  - tiny-llm

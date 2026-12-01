@@ -1,0 +1,7 @@
+# Dependency Fozan Mini
+# CPU saja — tidak butuh CUDA.
+
+torch>=2.1
+
+# Opsional: hanya untuk demo web (app.py)
+# gradio>=4.0
