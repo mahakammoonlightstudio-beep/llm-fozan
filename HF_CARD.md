@@ -120,6 +120,9 @@ Output bersifat stokastik; contoh di atas dihasilkan dengan temperature
 | `checkpoints/fozan_rl.pt` | RL (RAFT) | rejection sampling dengan reward rubric |
 | `checkpoints/fozan_pretrain.pt` | Pretraining | warm start bahasa, belum ikut instruksi |
 
+Semua checkpoint juga tersedia sebagai aset
+[GitHub Releases v2.0.0](https://github.com/mahakammoonlightstudio-beep/llm-fozan/releases/tag/v2.0.0).
+
 Hasil evaluasi SFT pada 43 uji: **20/21 hafalan** dan **7/22 kemampuan
 baru**. Angka `[BARU]` adalah ukuran yang paling jujur untuk melihat
 apakah model benar-benar bisa, bukan sekadar menghafal dataset.
