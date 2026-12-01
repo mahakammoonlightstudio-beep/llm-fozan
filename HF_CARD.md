@@ -87,15 +87,14 @@ from huggingface_hub import hf_hub_download
 from fozan.chat import ChatEngine
 
 ckpt = hf_hub_download(
-    "mahakammoonlightstudio-beep/fozan-mini",
+    "MrFozan/fozan-mini",
     "checkpoints/fozan_mini.pt",
 )
 engine = ChatEngine(ckpt)
 print(engine.answer("Halo, Fozan!"))
 ```
 
-> Ganti `mahakammoonlightstudio-beep` dengan username Hugging Face yang
-> benar jika model di-host di akun lain.
+Model di-host di akun Hugging Face **MrFozan**.
 
 ## Contoh output
 

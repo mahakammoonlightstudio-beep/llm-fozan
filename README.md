@@ -3,6 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/)
 [![GitHub](https://img.shields.io/badge/GitHub-mahakammoonlightstudio--beep-181717?logo=github)](https://github.com/mahakammoonlightstudio-beep/llm-fozan)
+[![Hugging Face](https://img.shields.io/badge/%F0%9F%A4%97-Hugging%20Face-ffd21e)](https://huggingface.co/MrFozan/fozan-mini)
 [![Release](https://img.shields.io/github/v/release/mahakammoonlightstudio-beep/llm-fozan?display_name=tag&sort=semver)](https://github.com/mahakammoonlightstudio-beep/llm-fozan/releases)
 
 Mini-LLM yang dilatih **dari nol di CPU** (Intel i3-1215U, 8 GB, tanpa GPU)
@@ -10,6 +11,8 @@ dengan dataset percakapan bahasa Indonesia milik sendiri.
 
 > 📦 **Bobot siap pakai:** [GitHub Releases v2.0.0](https://github.com/mahakammoonlightstudio-beep/llm-fozan/releases/tag/v2.0.0)
 > — `fozan_mini.pt` (SFT), `fozan_dpo.pt`, `fozan_rl.pt`, `fozan_pretrain.pt`.
+>
+> 🤗 **Hugging Face:** [MrFozan/fozan-mini](https://huggingface.co/MrFozan/fozan-mini).
 
 - **735.232 parameter**, 4 layer, dim 128, konteks 384 karakter
 - Arsitektur custom untuk CPU: **RoPE + GQA + SwiGLU + RMSNorm + QK-norm**
@@ -404,13 +407,17 @@ contoh atau lama training.
 
 ## 🌐 Hugging Face
 
+Model sudah diunggah ke Hugging Face Models:
+
+**🤗 https://huggingface.co/MrFozan/fozan-mini**
+
 Model card siap pakai ada di [`HF_CARD.md`](HF_CARD.md). Untuk menyiapkan
-folder upload (checkpoint + kode inference + vocab + model card):
+ulang folder upload (checkpoint + kode inference + vocab + model card):
 
 ```cmd
 python scripts/build_hf_repo.py
 hf auth login
-hf upload <username>/fozan-mini hf_repo --repo-type model
+hf upload MrFozan/fozan-mini hf_repo --repo-type model
 ```
 
 `hf_repo/` adalah folder hasil generate dan tidak ikut di-commit ke GitHub.
