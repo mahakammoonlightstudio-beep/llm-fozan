@@ -17,6 +17,7 @@ tags:
 
 [![GitHub](https://img.shields.io/badge/GitHub-source-181717?logo=github)](https://github.com/mahakammoonlightstudio-beep/llm-fozan)
 [![Dataset](https://img.shields.io/badge/%F0%9F%93%9A-Dataset-ffd21e)](https://huggingface.co/datasets/MrFozan/fozan-mini-dataset)
+[![Demo](https://img.shields.io/badge/%F0%9F%A4%96-Space%20Demo-ffd21e)](https://huggingface.co/spaces/MrFozan/fozan-mini-demo)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/mahakammoonlightstudio-beep/llm-fozan/blob/main/LICENSE)
 
 Mini-LLM **735.232 parameter** yang dilatih **dari nol** di CPU laptop
@@ -166,6 +167,10 @@ Kode lengkap, evaluasi, dan analisis kegagalan pipeline versi sebelumnya:
 Dataset percakapan (format `messages`):
 
 **https://huggingface.co/datasets/MrFozan/fozan-mini-dataset**
+
+Demo interaktif — model berjalan langsung di browser, tanpa server:
+
+**https://huggingface.co/spaces/MrFozan/fozan-mini-demo**
 
 ## 🤝 Dukung perkembangan Fozan
 

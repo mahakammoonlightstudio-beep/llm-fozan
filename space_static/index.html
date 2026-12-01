@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Demo interaktif Fozan Mini, mini-LLM 735.232 parameter bahasa Indonesia yang berjalan langsung di browser."
+    />
+    <meta name="theme-color" content="#080b14" />
+    <title>Fozan Mini — Demo In-Browser</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="hero">
+        <div class="hero-top">
+          <span class="badge">
+            <span class="badge-dot" aria-hidden="true"></span>
+            Static Space · 100% di browser
+          </span>
+          <nav class="hero-nav" aria-label="Tautan proyek">
+            <a href="https://huggingface.co/MrFozan/fozan-mini">Model</a>
+            <a href="https://huggingface.co/datasets/MrFozan/fozan-mini-dataset">Dataset</a>
+            <a href="https://github.com/mahakammoonlightstudio-beep/llm-fozan">GitHub</a>
+          </nav>
+        </div>
+
+        <div class="hero-body">
+          <p class="eyebrow">Mini-LLM bahasa Indonesia</p>
+          <h1>Fozan <span>Mini</span></h1>
+          <p class="lede">
+            <strong>735.232 parameter</strong>, dilatih dari nol di CPU laptop —
+            tanpa GPU, tanpa cloud. Sekarang modelnya berjalan langsung di
+            browser-mu: tidak ada pertanyaan yang dikirim ke server.
+          </p>
+
+          <dl class="specs">
+            <div>
+              <dt>Parameter</dt>
+              <dd>735.232</dd>
+            </div>
+            <div>
+              <dt>Arsitektur</dt>
+              <dd>4 layer · dim 128</dd>
+            </div>
+            <div>
+              <dt>Konteks</dt>
+              <dd>384 karakter</dd>
+            </div>
+            <div>
+              <dt>Presisi</dt>
+              <dd>F32 · Safetensors</dd>
+            </div>
+          </dl>
+        </div>
+      </header>
+
+      <main class="layout">
+        <section class="chat-card" aria-label="Demo chat Fozan Mini">
+          <div class="chat-head">
+            <div class="status" role="status">
+              <span id="statusDot" class="status-dot is-loading" aria-hidden="true"></span>
+              <span id="statusText">Mengunduh model 2,9 MB…</span>
+            </div>
+            <button id="clearBtn" class="ghost-btn" type="button" disabled>
+              Bersihkan
+            </button>
+          </div>
+
+          <div id="messages" class="messages" aria-live="polite">
+            <article class="msg is-assistant">
+              <div class="avatar" aria-hidden="true">F</div>
+              <div class="bubble">
+                <p>
+                  Halooo! Aku <strong>Fozan Mini</strong> — model kecil yang
+                  dilatih dari 225 contoh percakapan bahasa Indonesia.
+                </p>
+                <p>
+                  Aku bisa menyapa, memperkenalkan diri, menerjemahkan,
+                  meringkas, dan menjawab pertanyaan sederhana. Di luar pola
+                  data latih, jawabanku bisa ngawur — itu batas model, bukan bug.
+                </p>
+                <p class="bubble-note">Coba salah satu contoh di bawah untuk mulai.</p>
+              </div>
+            </article>
+          </div>
+
+          <div class="examples" id="examples" aria-label="Contoh pertanyaan">
+            <button type="button" data-prompt="Halo, Fozan!">Halo, Fozan!</button>
+            <button type="button" data-prompt="Siapa kamu?">Siapa kamu?</button>
+            <button type="button" data-prompt="Apa saja yang bisa kamu lakukan?">
+              Apa saja yang bisa kamu lakukan?
+            </button>
+            <button type="button" data-prompt="Aku capek banget hari ini.">
+              Aku capek banget hari ini.
+            </button>
+            <button type="button" data-prompt="Terjemahkan selamat pagi.">
+              Terjemahkan selamat pagi.
+            </button>
+            <button
+              type="button"
+              data-prompt="Ringkas: Karena hujan deras, acara di lapangan dipindah ke aula."
+            >
+              Ringkas satu kalimat
+            </button>
+          </div>
+
+          <form id="chatForm" class="composer">
+            <label class="sr-only" for="input">Pertanyaan untuk Fozan</label>
+            <textarea
+              id="input"
+              rows="1"
+              placeholder="Tanya sesuatu… (Enter untuk kirim)"
+              autocomplete="off"
+              disabled
+            ></textarea>
+            <button id="sendBtn" class="send-btn" type="submit" disabled>
+              <span>Kirim</span>
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <path
+                  d="M4.5 12h13m0 0-5-5m5 5-5 5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+          </form>
+          <p class="composer-hint">
+            Enter kirim · Shift+Enter baris baru · setiap pertanyaan diproses
+            independen
+          </p>
+        </section>
+
+        <aside class="side">
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Pengaturan sampling</h2>
+              <span class="panel-tag">default</span>
+            </div>
+
+            <div class="control">
+              <div class="control-row">
+                <label for="temperature">Temperature</label>
+                <output id="temperatureValue" for="temperature">0,30</output>
+              </div>
+              <input id="temperature" type="range" min="0.05" max="1" step="0.05" value="0.3" />
+              <p class="control-help">Kecil = konsisten, besar = kreatif.</p>
+            </div>
+
+            <div class="control">
+              <div class="control-row">
+                <label for="maxTokens">Panjang jawaban</label>
+                <output id="maxTokensValue" for="maxTokens">160 token</output>
+              </div>
+              <input id="maxTokens" type="range" min="40" max="300" step="20" value="160" />
+              <p class="control-help">Batas maksimum token yang dihasilkan.</p>
+            </div>
+
+            <div class="control">
+              <div class="control-row">
+                <label for="topK">Top-k</label>
+                <output id="topKValue" for="topK">20</output>
+              </div>
+              <input id="topK" type="range" min="1" max="60" step="1" value="20" />
+              <p class="control-help">Hanya k token teratas yang dipertimbangkan.</p>
+            </div>
+
+            <div class="control">
+              <div class="control-row">
+                <label for="topP">Top-p</label>
+                <output id="topPValue" for="topP">0,85</output>
+              </div>
+              <input id="topP" type="range" min="0.3" max="1" step="0.05" value="0.85" />
+              <p class="control-help">Nuclear sampling; 1,0 mematikan filter ini.</p>
+            </div>
+
+            <div class="control">
+              <div class="control-row">
+                <label for="repetition">Repetition penalty</label>
+                <output id="repetitionValue" for="repetition">1,25</output>
+              </div>
+              <input id="repetition" type="range" min="1" max="1.6" step="0.05" value="1.25" />
+              <p class="control-help">Mencegah suku kata berulang.</p>
+            </div>
+          </section>
+
+          <section class="panel">
+            <h2>Tentang model</h2>
+            <p class="panel-copy">
+              Fozan Mini adalah decoder transformer yang dilatih dari nol di
+              Intel i3-1215U, 8 GB RAM. Tokenizer char-level 70 token, RoPE,
+              GQA, SwiGLU, dan RMSNorm + QK-norm.
+            </p>
+            <ul class="facts">
+              <li><span>Checkpoint</span><strong>fozan_mini.pt (SFT)</strong></li>
+              <li><span>Dataset</span><strong>225 contoh</strong></li>
+              <li><span>Bobot</span><strong>2,9 MB</strong></li>
+              <li><span>Lisensi</span><strong>MIT</strong></li>
+            </ul>
+            <p class="panel-copy panel-warning">
+              Jangan gunakan output untuk fakta penting, hitungan besar, atau
+              nasihat apa pun. Model ini hanya 735 ribu parameter.
+            </p>
+          </section>
+
+          <section class="panel support">
+            <h2>Dukung proyek</h2>
+            <p class="panel-copy">
+              Dikembangkan sendirian di laptop biasa dan dirilis open source.
+              Dukunganmu membantu biaya perangkat, listrik, dan waktu
+              pengembangan.
+            </p>
+            <div class="support-links">
+              <a href="https://saweria.co/MahakamMoonStudio">
+                <span aria-hidden="true">🇮🇩</span> Saweria
+              </a>
+              <a href="https://www.paypal.com/paypalme/mrfozan">
+                <span aria-hidden="true">🌍</span> PayPal
+              </a>
+              <a href="https://sociabuzz.com/mahakam_moonlight_studio/tribe">
+                <span aria-hidden="true">🎁</span> Sociabuzz
+              </a>
+            </div>
+          </section>
+        </aside>
+      </main>
+
+      <footer class="footer">
+        <p>
+          Dibuat oleh
+          <a href="https://github.com/mahakammoonlightstudio-beep">Mahakam Moonlight Studio</a>.
+          Kode, bobot, dan dataset tersedia di bawah lisensi MIT.
+        </p>
+        <p class="footer-meta">
+          Space statis — inferensi berjalan lokal di browser dengan JavaScript.
+        </p>
+      </footer>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

@@ -144,7 +144,10 @@ Dataset ini dipakai pada pipeline:
    dihitung pada token jawaban.
 
 Model, kode training, evaluasi, dan analisis kegagalan tersedia di
-**[GitHub — llm-fozan](https://github.com/mahakammoonlightstudio-beep/llm-fozan)**.
+**[GitHub - llm-fozan](https://github.com/mahakammoonlightstudio-beep/llm-fozan)**.
+
+Demo interaktif (model berjalan di browser):
+**[Fozan Mini Space](https://huggingface.co/spaces/MrFozan/fozan-mini-demo)**.
 
 ## Batasan
 

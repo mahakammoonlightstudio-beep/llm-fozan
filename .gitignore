@@ -12,6 +12,7 @@ venv/
 hf_repo/
 hf_dataset/
 hf_space/
+hf_space_static/
 *.log
 .env
 

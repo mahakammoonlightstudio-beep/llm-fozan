@@ -5,6 +5,7 @@
 [![GitHub](https://img.shields.io/badge/GitHub-mahakammoonlightstudio--beep-181717?logo=github)](https://github.com/mahakammoonlightstudio-beep/llm-fozan)
 [![Hugging Face Model](https://img.shields.io/badge/%F0%9F%A4%97-Model-ffd21e)](https://huggingface.co/MrFozan/fozan-mini)
 [![Hugging Face Dataset](https://img.shields.io/badge/%F0%9F%93%9A-Dataset-ffd21e)](https://huggingface.co/datasets/MrFozan/fozan-mini-dataset)
+[![Live Demo](https://img.shields.io/badge/%F0%9F%A4%96-Space%20Demo-ffd21e)](https://huggingface.co/spaces/MrFozan/fozan-mini-demo)
 [![Release](https://img.shields.io/github/v/release/mahakammoonlightstudio-beep/llm-fozan?display_name=tag&sort=semver)](https://github.com/mahakammoonlightstudio-beep/llm-fozan/releases)
 
 Mini-LLM yang dilatih **dari nol di CPU** (Intel i3-1215U, 8 GB, tanpa GPU)
@@ -14,7 +15,8 @@ dengan dataset percakapan bahasa Indonesia milik sendiri.
 > — `fozan_mini.pt` (SFT), `fozan_dpo.pt`, `fozan_rl.pt`, `fozan_pretrain.pt`.
 >
 > 🤗 **Model:** [MrFozan/fozan-mini](https://huggingface.co/MrFozan/fozan-mini)
-> · 📚 **Dataset:** [MrFozan/fozan-mini-dataset](https://huggingface.co/datasets/MrFozan/fozan-mini-dataset).
+> · 📚 **Dataset:** [MrFozan/fozan-mini-dataset](https://huggingface.co/datasets/MrFozan/fozan-mini-dataset)
+> · 🚀 **Demo:** [fozan-mini-demo](https://huggingface.co/spaces/MrFozan/fozan-mini-demo).
 
 - **735.232 parameter**, 4 layer, dim 128, konteks 384 karakter
 - Arsitektur custom untuk CPU: **RoPE + GQA + SwiGLU + RMSNorm + QK-norm**
@@ -37,7 +39,8 @@ dengan dataset percakapan bahasa Indonesia milik sendiri.
 
 ```
 llm-fozan/
-├── app.py                    demo web Gradio (entry point HF Spaces)
+├── app.py                    demo web Gradio (opsional, butuh PRO di HF)
+├── space_static/             demo statis: HTML/CSS/JS, model di browser
 ├── HF_CARD.md                model card untuk repo Hugging Face
 ├── LICENSE                   MIT
 ├── CITATION.cff              metadata sitasi
@@ -60,7 +63,8 @@ llm-fozan/
 │   ├── reinforce.py          Tahap 5c (opsional) — RL berbasis reward (RAFT)
 │   ├── build_hf_repo.py      siapkan folder upload Hugging Face Models
 │   ├── build_hf_dataset.py   siapkan folder upload Hugging Face Datasets
-│   ├── build_hf_space.py     siapkan folder upload Hugging Face Space
+│   ├── build_hf_space.py     siapkan folder upload Space Gradio (PRO)
+│   ├── build_hf_static_space.py  siapkan Space statis (gratis)
 │   ├── chat.py               Tahap 6
 │   └── train.py              pretrain + finetune sekaligus
 ├── data/
@@ -417,15 +421,18 @@ Model, dataset, dan demo tersedia di Hugging Face:
 |---|---|---|
 | 🤗 Model | https://huggingface.co/MrFozan/fozan-mini | publik — Safetensors, config, chat template |
 | 📚 Dataset | https://huggingface.co/datasets/MrFozan/fozan-mini-dataset | publik — 198 train / 27 validation |
-| 🚀 Space demo | `MrFozan/fozan-mini-demo` | disiapkan, menunggu hosting Gradio |
+| 🚀 Space demo | https://huggingface.co/spaces/MrFozan/fozan-mini-demo | live — statis, model berjalan di browser |
 
-Model card siap pakai ada di [`HF_CARD.md`](HF_CARD.md). Tiga skrip
+Demo langsung: **https://mrfozan-fozan-mini-demo.static.hf.space**
+
+Model card siap pakai ada di [`HF_CARD.md`](HF_CARD.md). Empat skrip
 menyiapkan folder upload yang tidak ikut di-commit ke GitHub:
 
 ```cmd
 python scripts/build_hf_repo.py
 python scripts/build_hf_dataset.py
 python scripts/build_hf_space.py
+python scripts/build_hf_static_space.py
 ```
 
 Upload model:
@@ -441,17 +448,29 @@ Upload dataset:
 hf upload MrFozan/fozan-mini-dataset hf_dataset --repo-type dataset
 ```
 
-Untuk **HF Spaces** (Gradio), folder `hf_space/` sudah berisi `app.py`,
-`requirements.txt`, `fozan/`, `data/prepared/`, dan
-`checkpoints/fozan_mini.pt`:
+### Demo statis (utama)
+
+Folder `hf_space_static/` berisi HTML/CSS/JS + `model.safetensors` (2,9 MB).
+Seluruh inferensi — tokenizer, RoPE, GQA, SwiGLU, dan sampling — berjalan
+di browser pengunjung, jadi Space tetap gratis tanpa server:
 
 ```cmd
-hf upload MrFozan/fozan-mini-demo hf_space --repo-type space
+python scripts/build_hf_static_space.py
+hf repo create MrFozan/fozan-mini-demo --type space --sdk static
+hf upload MrFozan/fozan-mini-demo hf_space_static --repo-type space
 ```
 
-> Catatan: Hugging Face mewajibkan langganan **PRO** untuk hosting Space
-> Gradio/Docker di perangkat `cpu-basic` gratis. Space statis tetap gratis.
-> Demo Gradio sudah diuji lokal dan siap diunggah begitu syarat itu terpenuhi.
+### Space Gradio (opsional, butuh PRO)
+
+Folder `hf_space/` berisi `app.py`, `requirements.txt`, `fozan/`,
+`data/prepared/`, dan `checkpoints/fozan_mini.pt`. Demo Gradio sudah diuji
+lokal, tetapi Hugging Face mewajibkan langganan **PRO** untuk hosting Space
+Gradio/Docker di perangkat `cpu-basic` gratis:
+
+```cmd
+python scripts/build_hf_space.py
+hf upload MrFozan/fozan-mini-demo-gradio hf_space --repo-type space
+```
 
 ## 🤝 Dukung perkembangan Fozan
 
