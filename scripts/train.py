@@ -1,15 +1,10 @@
 """
-scripts/train.py — jalur cepat: pretrain lalu finetune dalam satu perintah.
-
-Tidak ada implementasi training ketiga di sini (dulu ada train.py yang
-melatih dengan logika split & masking berbeda sendiri — sumber kebingungan).
-Script ini hanya memanggil dua tahap yang sudah benar, berurutan.
+scripts/train.py (v3) — versi satu perintah: prepare + pretrain + finetune.
 
 Pemakaian:
   python scripts/train.py
-  python scripts/train.py --finetune-epochs 50
-  python scripts/train.py --pretrain-steps 400 --finetune-steps 800
   python scripts/train.py --skip-pretrain
+  python scripts/train.py --epochs 40
 """
 from __future__ import annotations
 
@@ -18,44 +13,41 @@ import subprocess
 import sys
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS = ROOT / "scripts"
 
 
-def budget(steps: int, epochs) -> list[str]:
-    """Teruskan --steps kalau diminta, atau --epochs; kalau tidak, biarkan auto."""
-    if steps and steps > 0:
-        return ["--steps", str(steps)]
-    if epochs:
-        return ["--epochs", str(epochs)]
-    return []
-
-
-def run(script: str, extra: list[str]) -> None:
-    cmd = [sys.executable, str(SCRIPTS / script), *extra]
-    print(f"\n$ {' '.join(cmd)}", flush=True)
-    subprocess.run(cmd, check=True)
+def run(name: str, extra_args: list[str] | None = None) -> None:
+    cmd = [sys.executable, str(SCRIPTS / name)] + (extra_args or [])
+    print(f"\n===== python scripts/{name} {' '.join(extra_args or [])} =====")
+    result = subprocess.run(cmd)
+    if result.returncode != 0:
+        raise SystemExit(f"{name} gagal (kode {result.returncode})")
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Pretrain + finetune sekaligus")
-    ap.add_argument("--prepare", action="store_true",
-                    help="jalankan scripts/prepare.py dulu (vocab ulang)")
+    ap = argparse.ArgumentParser(description="Pipeline Fozan sekaligus")
+    ap.add_argument("--vocab", type=int, default=0, help="ukuran vocab (0 = default)")
+    ap.add_argument("--epochs", type=float, default=0,
+                    help="override epoch finetune (0 = default tiap skrip)")
     ap.add_argument("--skip-pretrain", action="store_true")
-    # default None/0 = biarkan tahap itu menghitung langkahnya sendiri dari data
-    ap.add_argument("--pretrain-epochs", type=float, default=None)
-    ap.add_argument("--finetune-epochs", type=float, default=None)
-    ap.add_argument("--pretrain-steps", type=int, default=0)
-    ap.add_argument("--finetune-steps", type=int, default=0)
     ap.add_argument("--threads", type=int, default=0)
     args = ap.parse_args()
 
-    threads = ["--threads", str(args.threads)]
-    if args.prepare:
-        run("prepare.py", [])
+    run("prepare.py", ["--vocab", str(args.vocab)] if args.vocab else [])
+
     if not args.skip_pretrain:
-        run("pretrain.py", [*budget(args.pretrain_steps, args.pretrain_epochs), *threads])
-    run("finetune.py", [*budget(args.finetune_steps, args.finetune_epochs), *threads])
-    print("\nSelesai. Coba: python scripts/evaluate.py lalu python scripts/chat.py")
+        pre = ["--threads", str(args.threads)] if args.threads else []
+        run("pretrain.py", pre)
+
+    fin = []
+    if args.epochs:
+        fin += ["--epochs", str(args.epochs)]
+    if args.threads:
+        fin += ["--threads", str(args.threads)]
+    run("finetune.py", fin)
+
+    print("\nPipeline selesai. Bobot akhir: checkpoints/fozan_mini_meme.pt")
 
 
 if __name__ == "__main__":

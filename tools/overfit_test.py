@@ -1,27 +1,18 @@
 """
-tools/overfit_test.py — uji arsitektur: bisakah model MENGHAFAL 12 contoh?
+tools/overfit_test.py (v3) — uji arsitektur: hafalkan 12 contoh.
 
-Rekomendasi standar untuk model kecil: kalau model tidak bisa overfit satu
-batch kecil, masalahnya ada di arsitektur / tokenizer / mask — bukan di
-jumlah data. Tes ini:
+Kalau model TIDAK bisa menghafal 12 contoh kecil (loss < 0.2, jawaban persis),
+itu tanda bug di mask/posisi/tokenizer — bukan kurang data. Kalau PASS,
+arsitektur sehat dan masalahnya ada di jumlah contoh atau lama training.
 
-  * memakai bobot ACAK (tidak memuat dan tidak menimpa checkpoint apa pun),
-  * melatih 12 contoh (bisa diubah) selama --steps,
-  * decode greedy, lalu membandingkan jawabannya dengan jawaban asli,
-  * PASS kalau loss akhir < 0.2 dan >= 80% jawaban persis sama.
-
-Kalau tes ini FAIL, jangan menambah data/epoch dulu: cek mask, posisi, dan
-tokenizer (lihat pesan per contoh yang tidak cocok).
+Tidak menyentuh checkpoint sama sekali (bobot acak, permasalahan mainan).
 
 Pemakaian:
   python tools/overfit_test.py
-  python tools/overfit_test.py --examples 20 --steps 600
-  python tools/overfit_test.py --min-match 1.0
 """
 from __future__ import annotations
 
-import argparse
-import difflib
+import random
 import sys
 from pathlib import Path
 
@@ -35,92 +26,97 @@ enable_utf8()
 
 import torch  # noqa: E402
 
-from fozan.chat import generate_answer  # noqa: E402
-from fozan.config import VOCAB_FILE, ModelConfig  # noqa: E402
-from fozan.data import encode_examples, load_examples, pad_batch  # noqa: E402
-from fozan.model import FozanGPT  # noqa: E402
-from fozan.tokenizer import Tokenizer  # noqa: E402
-from fozan.trainer import (  # noqa: E402
-    build_optimizer, build_scheduler, configure_threads,
+from fozan.config import SPLIT_SEED, VOCAB_FILE, ModelConfig  # noqa: E402
+from fozan.data import (  # noqa: E402
+    encode_examples, epoch_batches, load_examples, sort_by_length,
 )
+from fozan.model import FozanGPT  # noqa: E402
+from fozan.probes import LEAK_MARKERS  # noqa: E402
+from fozan.tokenizer import Tokenizer  # noqa: E402
+from fozan.trainer import build_optimizer, build_scheduler  # noqa: E402
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Uji overfit satu batch")
-    ap.add_argument("--examples", type=int, default=12)
-    ap.add_argument("--steps", type=int, default=300)
-    ap.add_argument("--lr", type=float, default=2e-3)
-    ap.add_argument("--min-match", type=float, default=0.8,
-                    help="fraksi jawaban yang harus persis sama")
-    ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--threads", type=int, default=0)
-    args = ap.parse_args()
-
     if not VOCAB_FILE.exists():
         raise SystemExit("vocab.json belum ada. Jalankan: python scripts/prepare.py")
-    torch.manual_seed(args.seed)
-    configure_threads(args.threads)
-
     tok = Tokenizer.load(VOCAB_FILE)
-    pairs = load_examples()[:args.examples]
-    items = encode_examples(pairs, tok, ModelConfig(
-        vocab_size=tok.vocab_size).block_size)
-    x, y, mask = pad_batch(items, tok.pad_id)
-    model = FozanGPT(ModelConfig(vocab_size=tok.vocab_size))
-    model.train()
+    torch.manual_seed(1234)
 
-    print(f"[Overfit] {len(pairs)} contoh | {x.shape[0]} x {x.shape[1]} token | "
-          f"{model.num_params():,} params | {args.steps} langkah | lr {args.lr:g}")
-    print(f"[Overfit] loss hanya di token jawaban (mask {int(mask.sum())} token)\n")
+    pairs = load_examples()
+    rng = random.Random(SPLIT_SEED)
+    order = list(range(len(pairs)))
+    rng.shuffle(order)
+    sample = [pairs[i] for i in order[:12]]
 
-    opt = build_optimizer(model, args.lr, weight_decay=0.0)
-    sched = build_scheduler(opt, args.steps, warmup_fraction=0.05)
-    last = best = float("inf")
-    for step in range(1, args.steps + 1):
-        _, loss = model(x, y, loss_mask=mask)
+    cfg = ModelConfig(vocab_size=tok.vocab_size)
+    model = FozanGPT(cfg)
+    items = sort_by_length(encode_examples(sample, tok, cfg.block_size))
+
+    steps = 250
+    opt = build_optimizer(model, lr=3e-3)
+    sched = build_scheduler(opt, steps)
+    print(f"[Overfit] hafalkan {len(items)} contoh | {model.num_params():,} params "
+          f"| vocab {tok.vocab_size} | {steps} langkah")
+
+    batches0 = epoch_batches(items, 4, rng, tok.pad_id)
+    with torch.inference_mode():
+        l0 = sum(float(model(x, y, loss_mask=m)[1]) for x, y, m in batches0)
+    print(f"[Overfit] loss awal: {l0 / len(batches0):.4f}")
+
+    final_loss = float("inf")
+    b_iter = iter(epoch_batches(items, 4, rng, tok.pad_id))
+    for step in range(steps):
+        try:
+            x, y, m = next(b_iter)
+        except StopIteration:
+            b_iter = iter(epoch_batches(items, 4, rng, tok.pad_id))
+            x, y, m = next(b_iter)
+        _, loss = model(x, y, loss_mask=m)
         opt.zero_grad(set_to_none=True)
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         opt.step()
         sched.step()
-        last = float(loss.detach())
-        best = min(best, last)
-        if step == 1 or step % 50 == 0 or step == args.steps:
-            print(f"step {step:4d}/{args.steps} | loss {last:.4f} | "
-                  f"lr {sched.get_last_lr()[0]:.2e}")
+        if (step + 1) % 50 == 0:
+            bs = epoch_batches(items, 4, rng, tok.pad_id)
+            with torch.inference_mode():
+                final_loss = sum(float(model(x, y, loss_mask=m)[1])
+                                 for x, y, m in bs) / len(bs)
+            print(f"[Overfit] step {step + 1:4d}/{steps} | train {final_loss:.4f}")
 
-    # ---- decode greedy dan bandingkan ----
     model.eval()
-    exact, sim_total, bad = 0, 0.0, []
-    for user, target in pairs:
-        answer = generate_answer(
-            model, tok, user, temperature=0.01, top_k=1, top_p=1.0,
-            repetition_penalty=1.0, max_new_tokens=180)
-        same = answer.strip().lower() == target.strip().lower()
-        ratio = difflib.SequenceMatcher(
-            None, answer.lower(), target.lower()).ratio()
-        exact += same
-        sim_total += ratio
-        if not same:
-            bad.append((user, target, answer, ratio))
+    ok = 0
+    print("\n[Overfit] jawaban model vs target:")
+    for user, assistant in sample:
+        x = tok.encode_prompt(user)
+        idx = torch.tensor([x])
+        stop = (tok.end_id, tok.asst_id, tok.user_id, tok.unk_id, tok.pad_id)
+        # Jawaban meme bisa ~245 token; 48 token lama memotong target dan
+        # membuat tes hafalan gagal secara tidak sah.
+        need = max(16, len(tok.encode(assistant.strip())) + 8)
+        out = model.generate(idx, max_new_tokens=min(cfg.block_size, need),
+                             temperature=0.01, top_k=1, stop_tokens=stop)
+        text = "".join(tok.itos[i] for i in out[0].tolist()[len(x):])
+        text = text.split("\n", 1)[0].strip()
+        target = assistant.strip()
+        hit = text == target
+        ok += hit
+        print(f"  [{'PASS' if hit else 'FAIL'}] {user[:30]!r}")
+        print(f"          target : {target[:70]}")
+        print(f"          model  : {text[:70]}")
+        leaked = any(m in text for m in LEAK_MARKERS)
+        if leaked:
+            print(f"          !! marker bocor di jawaban")
 
-    n = len(pairs)
-    rate = exact / n
-    print(f"\n[Overfit] loss akhir {last:.4f} (terbaik {best:.4f})")
-    print(f"[Overfit] jawaban persis sama: {exact}/{n} ({rate * 100:.0f}%) | "
-          f"kemiripan rata-rata {sim_total / n * 100:.0f}%")
-    for user, target, answer, ratio in bad[:5]:
-        print(f"  - {user}\n    target: {target}\n    model : {answer}"
-              f"  (mirip {ratio * 100:.0f}%)")
-
-    ok = best < 0.2 and rate >= args.min_match
-    print(f"\n[{'PASS' if ok else 'FAIL'}] model bisa menghafal batch kecil "
-          f"(loss < 0.2 dan persis >= {args.min_match * 100:.0f}%)")
-    if not ok:
-        print("  -> Jangan tambah data/epoch dulu. Ini tanda bug arsitektur, "
-              "mask, posisi, atau tokenizer.")
-    return 0 if ok else 1
+    print(f"\n[Overfit] hafalan persis: {ok}/12 | train loss akhir {final_loss:.4f}")
+    if ok >= 10 and final_loss < 0.2:
+        print("[Overfit] PASS — arsitektur sehat. Kalau hasil training buruk, "
+              "masalahnya data/jadwal, bukan model.")
+    else:
+        print("[Overfit] FAIL — cari bug di mask/posisi/tokenizer sebelum "
+              "menyalahkan data!")
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()

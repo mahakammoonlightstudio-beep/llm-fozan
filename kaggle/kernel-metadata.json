@@ -1,0 +1,17 @@
+{
+  "id": "mahakammoonlight/fozan-mini-meme-v1-epochs-2",
+  "title": "Fozan Mini Meme v1 Epochs 2",
+  "code_file": "fozan_meme_train.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "machine_shape": "NvidiaTeslaT4",
+  "enable_internet": true,
+  "dataset_sources": [
+    "mahakammoonlight/fozan-meme-src"
+  ],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": []
+}

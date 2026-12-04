@@ -1,9 +1,9 @@
 """
 fozan/console.py — paksa output terminal ke UTF-8.
 
-Windows console default-nya cp1252. Vocab Fozan berisi π √ × ÷ ² ³ ⁵, jadi
-begitu model menghasilkan '√' atau 'π', print() melempar UnicodeEncodeError
-dan CLI mati di tengah jawaban. Satu baris ini mencegahnya.
+Windows console default-nya cp1252; begitu model menghasilkan karakter
+non-ASCII, print() melempar UnicodeEncodeError dan CLI mati di tengah
+jawaban. Satu fungsi ini mencegahnya.
 """
 from __future__ import annotations
 

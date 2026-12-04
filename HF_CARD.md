@@ -1,203 +1,176 @@
 ---
 language:
-  - id
+- id
 license: mit
 library_name: pytorch
 pipeline_tag: text-generation
+inference: false
 tags:
-  - text-generation
-  - indonesian
-  - character-level
-  - from-scratch
-  - cpu
-  - tiny-llm
+- tiny-llm
+- from-scratch
+- indonesian
+- meme
+- bpe
+- cpu
+datasets:
+- MrFozan/fozan-mini-meme-dataset
 ---
 
-# Fozan Mini
+# Fozan-mini-meme v1.0
 
-[![GitHub](https://img.shields.io/badge/GitHub-source-181717?logo=github)](https://github.com/mahakammoonlightstudio-beep/llm-fozan)
-[![Dataset](https://img.shields.io/badge/%F0%9F%93%9A-Dataset-ffd21e)](https://huggingface.co/datasets/MrFozan/fozan-mini-dataset)
-[![Demo](https://img.shields.io/badge/%F0%9F%A4%96-Space%20Demo-ffd21e)](https://huggingface.co/spaces/MrFozan/fozan-mini-demo)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/mahakammoonlightstudio-beep/llm-fozan/blob/main/LICENSE)
+Mini-LLM **1.000.142 parameter** yang dilatih dari nol untuk obrolan, caption,
+dan pemahaman meme Indonesia. Model sengaja dibatasi ke domain meme: bukan
+asisten serba tahu, tidak bisa melihat gambar, dan tidak punya akses internet.
 
-Mini-LLM **735.232 parameter** yang dilatih **dari nol** di CPU laptop
-(Intel i3-1215U, 8 GB RAM, tanpa GPU) dengan dataset percakapan bahasa
-Indonesia buatan sendiri.
+> **Penting:** bobot ini adalah checkpoint PyTorch kustom (`FozanGPT`), bukan
+> model `transformers`. Muat lewat kode di
+> [GitHub](https://github.com/mahakammoonlightstudio-beep/llm-fozan), bukan
+> dengan `AutoModel.from_pretrained`.
 
-Bukan model besar. Ini bukti bahwa melatih LLM sendiri bisa dilakukan
-tanpa GPU dan tanpa biaya besar — dan semua kode, data, serta bobotnya
-dirilis open source.
+## Hasil terukur
 
-## Detail model
-
-| Bagian | Nilai |
+| Tahap | Hasil |
 |---|---|
-| Arsitektur | decoder transformer (pre-norm) |
-| Posisi | RoPE (rotary, 0 parameter posisi) |
-| Attention | GQA — 4 query head, 2 KV head |
-| MLP | SwiGLU, hidden 344 |
-| Normalisasi | RMSNorm fused + QK-norm |
-| Tokenizer | char-level, 70 token (4 spesial + 66 karakter) |
-| Parameter | 735.232 |
-| Layer / Dim / Konteks | 4 / 128 / 384 karakter |
-| Output | weight tying (embedding = head) |
-| Checkpoint utama | `checkpoints/fozan_mini.pt` (SFT) |
+| Pretrain | 30 epoch / 13.440 langkah, val **0.5015**, 516 detik |
+| Finetune | 60 epoch / 3.960 langkah, EMA val 4.6545, probe 8/14, 175 detik |
+| Per-epoch | 60 checkpoint EMA disimpan; 14 kandidat (1–60) dievaluasi |
+| **Rilis (epoch 16)** | exact 0,0%, token F1 **9,6%**, contain 6,4%, probe 6/14, val 3.2719 |
+| Benchmark-only (epoch 1) | exact 1,1%, F1 **13,2%**, contain 4,8%; chat identitas gagal |
+| Benchmark-only (epoch 2) | exact 1,1%, F1 11,4%, contain 5,3%; obrolan tidak konsisten |
+| Epoch 60 (pembanding) | exact 0,0%, F1 9,4%, contain 6,4% |
 
-Optimasi CPU: SDPA (kernel fused PyTorch), KV-cache saat generate,
-dynamic padding per batch, dataset di-encode sekali, dan INT8 opsional
-di `scripts/chat.py`.
+Evaluasi rilis per jenis tugas (187 tugas held-out):
 
-## Data training
+| Jenis | n | exact | F1 | contain |
+|---|---:|---:|---:|---:|
+| caption | 27 | 0,0% | 3,5% | 0,0% |
+| explain | 40 | 0,0% | 13,5% | 0,0% |
+| reaction | 40 | 0,0% | 13,5% | 0,0% |
+| text | 40 | 0,0% | 3,5% | 0,0% |
+| topic | 40 | 0,0% | 12,0% | 30,0% |
+| **total** | **187** | **0,0%** | **9,6%** | **6,4%** |
 
-**225 contoh bahasa Indonesia**: 186 percakapan dalam 13 kategori
+### Kenapa epoch 16, bukan epoch 1?
 
-sapaan · identitas · kemampuan · batasan · keamanan/etika · empati ·
-klarifikasi · terjemahan · ringkasan · penjelasan · menulis · sopan santun ·
-obrolan
+Epoch 1 memang menang F1 (13,2%), tetapi jawaban "Halo, kamu siapa?" ngawur.
+Epoch 2 (F1 11,4%) juga tidak konsisten saat obrolan. Epoch 16 dipilih dengan
+filter probe minimal 0,4 dan pemeriksaan obrolan manual: F1 9,6% (sedikit di
+atas epoch 60 yang 9,4%) sambil mempertahankan identitas, penjelasan meme,
+caption, dan arti "wkwk". Epoch 1/2 disimpan terpisah sebagai benchmark, bukan
+rilis.
 
-plus **39 entri kamus mini** (`data/datasets/kamus.txt`): lima pola tanya
-(`Apa itu X?`, `Apa arti kata X?`, dst.) → jawaban definisi satu kalimat.
-Kata langka sengaja dilatih dijawab "tidak tahu" agar model tidak mengarang.
+Karena kandidat dipilih dan dievaluasi pada 187 tugas held-out yang sama,
+skor checkpoint terpilih sedikit *selection-optimistic*. Untuk klaim
+generalisasi, ukur pada tugas baru yang tidak dipakai memilih.
 
-Semua jawaban sengaja pendek (rata-rata 60 karakter) supaya model kecil ini
-mudah meniru gayanya. Dataset matematika (56 contoh) disisihkan di
-`data/disabled/` agar tidak mendominasi gaya jawaban. Lihat repositori
-GitHub untuk data lengkap dan analisis kegagalan pipeline sebelumnya.
+## Arsitektur
 
-Dataset yang sama tersedia dalam format Hugging Face Datasets (198 train /
-27 validation, field `messages` siap pakai):
+| Properti | Nilai |
+|---|---|
+| Parameter | 1.000.142 (weight tying, tanpa bias) |
+| Layer / dim | 7 / 104 |
+| Attention | GQA, 4 query head / 2 KV head, head_dim 26 |
+| MLP | SwiGLU, hidden 280 |
+| Normalisasi | RMSNorm + QK-norm |
+| Posisi | RoPE, base 10.000 |
+| Konteks | 256 token |
+| Tokenizer | BPE subword, vocab 1536 (5 token spesial) |
+| Dropout | 0,05 |
 
-**📚 https://huggingface.co/datasets/MrFozan/fozan-mini-dataset**
+Token spesial selalu id 0–4: `<PAD>`, `<USER>`, `<ASST>`, `<END>`, `<UNK>`.
+Karakter di luar vocab dipetakan ke `<UNK>`, bukan dibuang diam-diam.
+
+## Isi repo
+
+| File | Isi |
+|---|---|
+| `fozan_mini_meme.pt` | **rilis**: EMA epoch 16 |
+| `fozan_mini_meme_evalbest_epoch1.pt` | benchmark F1 13,2%; chat identitas gagal |
+| `fozan_mini_meme_evalbest_epoch2.pt` | benchmark F1 11,4%; obrolan tidak konsisten |
+| `fozan_mini_meme_final.pt` | EMA epoch 60 |
+| `fozan_meme_pretrain.pt` | warm start pretrain (30 epoch) |
+| `vocab.json` | vocab BPE 1536 token + merges |
+| `config.json` | metadata arsitektur |
+| `results.json` | eval rilis + perbandingan 14 kandidat |
+| `LICENSE` | MIT |
+
+Checkpoint sudah berisi arsitektur, vocab, dan metadata; tidak perlu file
+sampingan saat memuat.
 
 ## Cara pakai
 
-Clone repo model ini, lalu jalankan:
+```bash
+git clone https://github.com/mahakammoonlightstudio-beep/llm-fozan.git
+cd llm-fozan
+pip install -r requirements.txt huggingface_hub
+
+hf download MrFozan/fozan-mini-meme fozan_mini_meme.pt --local-dir checkpoints
+python scripts/chat.py --checkpoint checkpoints/fozan_mini_meme.pt
+```
+
+Satu pertanyaan tanpa REPL:
 
 ```bash
-pip install -r requirements.txt
-python scripts/chat.py "Siapa kamu?"
+python scripts/chat.py --checkpoint checkpoints/fozan_mini_meme.pt \
+  --question "Bikin caption meme tentang kerja lembur."
 ```
 
-Atau lewat Python:
+Evaluasi held-out:
 
-```python
-from fozan.chat import ChatEngine
-
-engine = ChatEngine("checkpoints/fozan_mini.pt")
-print(engine.answer("Siapa kamu?"))
+```bash
+python tools/eval_meme.py --checkpoint checkpoints/fozan_mini_meme.pt --show 2
 ```
 
-### Memakai langsung dari Hugging Face
+Model berjalan di CPU; GPU tidak wajib. Sampling default: temperature 0,3,
+top-k 20, top-p 0,85, repetition penalty 1,25. Jawaban berhenti di `<END>`
+atau newline, maksimal 120 token baru.
 
-```python
-from huggingface_hub import hf_hub_download
-from fozan.chat import ChatEngine
-
-ckpt = hf_hub_download(
-    "MrFozan/fozan-mini",
-    "checkpoints/fozan_mini.pt",
-)
-engine = ChatEngine(ckpt)
-print(engine.answer("Halo, Fozan!"))
-```
-
-Model di-host di akun Hugging Face **MrFozan**.
-
-## Contoh output
+### Contoh keluaran sebenarnya (epoch 16)
 
 ```text
-Kamu  : Siapa kamu?
-Fozan : Aku Fozan, asisten AI berbasis teks. Aku bisa menjelaskan,
-        merangkum, menulis draf, dan menerjemahkan.
+Kamu : Halo, kamu siapa?
+Fozan: Halo! Aku Fozan Mini Meme v1.0, model kecil yang belajar dari ribuan meme Indonesia.
 
-Kamu  : Halo, Fozan!
-Fozan : Halo! Aku Fozan. Ada yang bisa kubantu hari ini?
+Kamu : Apa itu meme?
+Fozan: Meme itu ide, gambar, atau teks lucu yang disebar ulang dan diubah-ubah di internet.
+
+Kamu : Bikin caption meme tentang kerja lembur.
+Fozan: Lembur sampai malam, pulang bawa laptop, besok tetap harus senyum di meeting.
+
+Kamu : Apa arti wkwk?
+Fozan: Wkwk itu tiruan suara tawa. Semakin banyak w-nya, biasanya semakin ngakak.
 ```
 
-Output bersifat stokastik; contoh di atas dihasilkan dengan temperature
-0.3, top-k 20, top-p 0.85, dan repetition penalty 1.25 (default proyek).
+Model tidak mengingat percakapan dan tidak bisa melihat gambar; kirim deskripsi
+atau teks meme sebagai teks.
 
-## Checkpoint yang tersedia
+## Data & training
 
-| File | Tahap | Catatan |
-|---|---|---|
-| `checkpoints/fozan_mini.pt` | SFT | **disarankan**; dipilih lewat probe, val 2,9433 |
-| `checkpoints/fozan_dpo.pt` | DPO | margin preferensi naik, tapi mudah over-DPO |
-| `checkpoints/fozan_rl.pt` | RL (RAFT) | rejection sampling dengan reward rubric |
-| `checkpoints/fozan_pretrain.pt` | Pretraining | warm start bahasa, belum ikut instruksi |
+Dataset SFT: **2.357 pasangan** dari 954 meme terkurasi, split per-grup
+**2.118 train / 239 val** (1.135 / 154 grup). Sumber:
+[`wittalistiyaningrum/corpus-image-meme-indonesia`](https://huggingface.co/datasets/wittalistiyaningrum/corpus-image-meme-indonesia)
+(MIT). Dataset hasil kurasi, eval held-out, dan manifest split tersedia di
+[`MrFozan/fozan-mini-meme-dataset`](https://huggingface.co/datasets/MrFozan/fozan-mini-meme-dataset).
 
-Semua checkpoint juga tersedia sebagai aset
-[GitHub Releases v2.0.0](https://github.com/mahakammoonlightstudio-beep/llm-fozan/releases/tag/v2.0.0).
+Pipeline: BPE 1536 → pretrain 30 epoch pada format chat + korpus meme →
+finetune 60 epoch dengan EMA dan probe tiap 8 epoch. Training dijalankan di
+Kaggle dengan **2× Tesla T4**, DDP 2 proses, AMP fp16. Kernel:
+[`fozan-mini-meme-v1-epochs-2`](https://www.kaggle.com/code/mahakammoonlight/fozan-mini-meme-v1-epochs-2).
 
-Hasil evaluasi SFT pada 43 uji: **20/21 hafalan** dan **7/22 kemampuan
-baru**. Angka `[BARU]` adalah ukuran yang paling jujur untuk melihat
-apakah model benar-benar bisa, bukan sekadar menghafal dataset.
+## Batasan
 
-## Batasan (penting)
-
-* **225 contoh belum cukup untuk generalisasi.** Model ini menghafal gaya
-  jawaban dataset; pertanyaan yang jauh berbeda akan dijawab ngawur.
-  `scripts/evaluate.py` memisahkan uji `[HAFAL]` dan `[BARU]` supaya batas
-  ini terlihat.
-* Char-level: konteks 384 karakter hanya sekitar 2–4 kalimat.
-* Tidak punya akses internet, jadi tidak tahu berita atau data terbaru.
-* Bukan untuk fakta penting, hitungan besar, atau nasihat apa pun.
-* Bahasa Indonesia santai; campuran istilah Inggris terbatas.
-* Model bisa mengulang atau menghasilkan kalimat yang tidak masuk akal.
-  Jangan gunakan output-nya tanpa memeriksa ulang.
-
-## Pelatihan
-
-Pipeline dua tahap:
-
-1. **Pretraining** pada teks mentah (40 epoch, 280 langkah).
-2. **Instruction fine-tuning (SFT)** dengan loss masking — loss hanya
-   dihitung pada token jawaban (60 epoch, 1020 langkah, lr 1e-3, batch 12).
-
-Checkpoint yang diunggah adalah EMA dari epoch 52 yang dipilih berdasarkan
-skor probe generasi (3/8), bukan val loss terendah. DPO dan RL adalah
-eksperimen opsional; lihat GitHub untuk detail dan angka lengkap.
-
-## Repositori dan dataset
-
-Kode lengkap, evaluasi, dan analisis kegagalan pipeline versi sebelumnya:
-
-**https://github.com/mahakammoonlightstudio-beep/llm-fozan**
-
-Dataset percakapan (format `messages`):
-
-**https://huggingface.co/datasets/MrFozan/fozan-mini-dataset**
-
-Demo interaktif — model berjalan langsung di browser, tanpa server:
-
-**https://huggingface.co/spaces/MrFozan/fozan-mini-demo**
-
-## 🤝 Dukung perkembangan Fozan
-
-Fozan dikembangkan sendirian di laptop biasa dan dirilis open source
-(MIT). Kalau proyek ini berguna, dukunganmu membantu biaya perangkat,
-listrik, dan waktu pengembangan:
-
-| Platform | Link |
-|---|---|
-| 🇮🇩 **Saweria** | https://saweria.co/MahakamMoonStudio |
-| 🌍 **PayPal** | https://www.paypal.com/paypalme/mrfozan |
-| 🎁 **Sociabuzz** | https://sociabuzz.com/mahakam_moonlight_studio/tribe |
-
-Terima kasih. Semua kode dan bobot model tetap gratis untuk siapa saja.
-
-## Sitasi
-
-```bibtex
-@misc{fozanmini2026,
-  title  = {Fozan Mini: 735K-parameter Indonesian char-level LLM trained from scratch on CPU},
-  author = {Mahakam Moonlight Studio},
-  year   = {2026},
-  url    = {https://github.com/mahakammoonlightstudio-beep/llm-fozan}
-}
-```
+1. Model 1 juta parameter; kapasitas dan pengetahuan dunia sangat terbatas.
+2. Spesialis meme Indonesia informal, bukan asisten umum.
+3. Tidak bisa melihat gambar, tidak punya memori percakapan, tanpa internet.
+4. Evaluasi hanya 187 tugas dari 76 grup validasi; skor rendah dan
+   *selection-optimistic*.
+5. Dataset sudah difilter otomatis, tetapi caption/komentar sumber tetap punya
+   keterbatasan. Audit data sebelum penggunaan baru.
+6. Tidak ada safety tuning khusus; jangan pakai untuk nasihat medis, hukum,
+   atau keuangan.
 
 ## Lisensi
 
-MIT — bebas dipakai, diubah, dan didistribusikan dengan tetap mencantumkan
-hak cipta. Lihat [`LICENSE`](https://github.com/mahakammoonlightstudio-beep/llm-fozan/blob/main/LICENSE).
+Kode dan bobot: **MIT**. Data turunan bersumber dari dataset MIT
+`wittalistiyaningrum/corpus-image-meme-indonesia`; atribusi dipertahankan.
+Lihat [`LICENSE`](https://github.com/mahakammoonlightstudio-beep/llm-fozan/blob/main/LICENSE).

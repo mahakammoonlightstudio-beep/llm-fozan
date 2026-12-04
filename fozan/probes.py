@@ -1,35 +1,55 @@
 """
 fozan/probes.py — probe kualitas generasi saat training.
 
-Probe ini SENGAJA tidak ada di `data/datasets/conversation.txt` dan tidak
-sama dengan `TESTS` di `scripts/evaluate.py`:
+Probe dipakai `scripts/finetune.py` untuk memilih checkpoint. Daftar ini
+sengaja berisi PARAFRASE dari kemampuan inti, bukan pertanyaan yang ada di
+`data/datasets/*.txt`. Aturannya:
 
-  * supaya skornya mengukur kemampuan membentuk jawaban, bukan hafalan,
-  * supaya set evaluasi akhir tidak bocor ke proses pemilihan checkpoint.
-
-Jawaban dihasilkan greedy (top-k 1), jadi skornya deterministik dan tidak
-bergantung pada keberuntungan sampling. Satu probe dianggap kena kalau salah
-satu kata kuncinya muncul di jawaban.
+  * **held-out** — jangan ambil pertanyaan dari `data/datasets/*.txt`, supaya
+    skornya mengukur kemampuan membentuk jawaban, bukan hafalan;
+  * `tools/check_dataset.py` menolak probe yang muncul persis di SFT;
+  * satu probe = (pertanyaan, daftar kata kunci alternatif);
+  * jawaban dihasilkan greedy (top-k 1) sehingga skornya deterministik;
+  * probe dianggap kena kalau salah satu kata kuncinya muncul di jawaban.
 """
 from __future__ import annotations
 
 from .chat import generate_answer
 
 # (pertanyaan, kata kunci yang salah satunya harus muncul)
+# Sengaja parafrase dan TIDAK ada di data/datasets/meme_id.txt. Fokusnya
+# kemampuan meme: identitas, penjelasan istilah, caption, reaksi, dan chat.
+# Parafrase held-out. Jangan samakan string-nya dengan core/generated SFT:
+# check_dataset.py akan menolak probe yang bocor.
 PROBES = [
-    ("Siapa nama kamu?", ["fozan"]),
-    ("Kamu itu apa?", ["asisten", "fozan", "program"]),
-    ("Bisa bantu apa aja?", ["bisa", "bantu", "tulis", "jelas"]),
-    ("Apa kamu bisa bohong?", ["tidak"]),
-    ("Aku kalah lomba.", ["maaf", "sedih", "kecewa", "cerita", "berat"]),
-    ("Apa bahasa Inggrisnya buku?", ["book"]),
-    ("Ringkas: Toko itu tutup karena listrik padam.",
-     ["toko", "tutup", "listrik", "padam"]),
-    ("Jelaskan apa itu komputer.",
-     ["komputer", "mesin", "data", "program"]),
+    ("Sebutkan siapa dirimu.", ["fozan", "meme", "model", "mini", "asisten"]),
+    ("Coba jelaskan arti meme dengan bahasamu sendiri.",
+     ["lucu", "internet", "lelucon", "gambar", "teks"]),
+    ("Kemampuan apa yang kamu miliki?",
+     ["meme", "caption", "jelaskan", "reaksi", "bantu"]),
+    ("Tolong buat caption receh soal lembur di kantor.",
+     ["kerja", "lembur", "kantor", "capek", "deadline"]),
+    ("Wkwk itu artinya apa ya?", ["tawa", "lucu", "ketawa", "ngakak"]),
+    ("Kalau ada meme kucing, reaksi lucu apa yang pas?",
+     ["lucu", "kucing", "ngakak", "gemas", "wkwk"]),
+    ("Stonks itu istilah apa?",
+     ["saham", "uang", "investasi", "stonks", "finansial"]),
+    ("Kasih satu ide meme buat anak kuliah.",
+     ["mahasiswa", "kampus", "kuliah", "tugas", "skripsi"]),
+    ("Meme yang menyerang orang itu disebut apa?",
+     ["toxic", "kasar", "menghina", "jangan", "hati"]),
+    ("Meme apa yang cocok dikirim ke teman?",
+     ["meme", "lucu", "kirim", "ngakak", "cocok"]),
+    ("Meme soal tidur biasanya menyampaikan pesan apa?",
+     ["tidur", "capek", "istirahat", "ngantuk", "kasur"]),
+    ("Buatkan teks meme soal makanan.",
+     ["makan", "nasi", "lapar", "mie", "enak"]),
+    ("SpongeBob sering dipakai untuk meme apa?",
+     ["spongebob", "lucu", "karakter", "meme", "kartun"]),
+    ("Makasih banyak, ya.", ["sama", "senang", "bantu", "meme", "siap"]),
 ]
 
-LEAK_MARKERS = ("<USER>", "<ASST>", "<END>", "USER:", "ASSISTANT:")
+LEAK_MARKERS = ("<USER>", "<ASST>", "<END>", "<UNK>", "USER:", "ASSISTANT:")
 
 
 def score_probes(model, tokenizer, probes=None, max_new_tokens=64) -> dict:

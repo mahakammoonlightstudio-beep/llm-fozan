@@ -1,23 +1,18 @@
 """
-scripts/chat.py — Tahap 6: ngobrol dengan Fozan.
+scripts/chat.py — obrolan interaktif dengan Fozan-mini-meme v1.0.
 
-Default sampling sudah disetel untuk model char-level 735 ribu parameter:
-temperature 0.3, top-k 20, top-p 0.85, repetition penalty 1.25, maks 160
-karakter, dan berhenti di newline. Itu jauh lebih stabil daripada default
-lama (temperature 0.7, top-k 40, 220 token).
+Checkpoint dimuat lengkap (arsitektur + vocab BPE), jadi tidak perlu
+menyiapkan vocab.json saat chat. Semua jawaban berhenti di <END>/newline.
 
 Pemakaian:
-  python scripts/chat.py                  # mode interaktif
-  python scripts/chat.py "Halo, Fozan!"   # sekali jalan
-  python scripts/chat.py --greedy         # selalu token paling mungkin
-  python scripts/chat.py --temp 0.5 --topk 40   # lebih kreatif
-  python scripts/chat.py --int8           # quantisasi INT8 (lebih ringan)
+  python scripts/chat.py
+  python scripts/chat.py --checkpoint checkpoints/fozan_mini_meme.pt
+  python scripts/chat.py --question "Bikin caption meme tentang kerja lembur."
 """
 from __future__ import annotations
 
 import argparse
 import sys
-import warnings
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,49 +26,60 @@ enable_utf8()
 from fozan.chat import ChatEngine  # noqa: E402
 from fozan.config import MODEL_CKPT  # noqa: E402
 
-warnings.filterwarnings("ignore", message=".*torch.ao.quantization.*")
-
 
 def main():
-    ap = argparse.ArgumentParser(description="Chat dengan Fozan Mini")
-    ap.add_argument("question", nargs="*", help="pertanyaan sekali-jalan (opsional)")
-    ap.add_argument("--ckpt", type=Path, default=MODEL_CKPT)
-    ap.add_argument("--temp", type=float, default=0.3)
-    ap.add_argument("--topk", type=int, default=20)
-    ap.add_argument("--topp", type=float, default=0.85)
-    ap.add_argument("--reply", type=int, default=160, help="maks token jawaban")
-    ap.add_argument("--rep", type=float, default=1.25,
-                    help="repetition penalty (1.0 = mati)")
-    ap.add_argument("--greedy", action="store_true",
-                    help="selalu ambil token paling mungkin (deterministik)")
-    ap.add_argument("--int8", action="store_true",
-                    help="quantisasi Linear ke INT8 (lebih cepat di CPU)")
+    ap = argparse.ArgumentParser(description="Chat dengan Fozan-mini-meme")
+    ap.add_argument("--checkpoint", type=Path, default=MODEL_CKPT)
+    ap.add_argument("--device", default="cpu",
+                    help="cpu atau cuda (default cpu; model 1 juta cukup di CPU)")
+    ap.add_argument("--temperature", type=float, default=0.3)
+    ap.add_argument("--top-k", type=int, default=20)
+    ap.add_argument("--top-p", type=float, default=0.85)
+    ap.add_argument("--max-new-tokens", type=int, default=120)
+    ap.add_argument("--repetition-penalty", type=float, default=1.25)
+    ap.add_argument("--question", default="",
+                    help="jawab satu pertanyaan lalu keluar (tanpa REPL)")
     args = ap.parse_args()
 
-    engine = ChatEngine(args.ckpt, use_int8=args.int8)
-    kwargs = dict(temperature=args.temp, top_k=args.topk, top_p=args.topp,
-                  max_new_tokens=args.reply, repetition_penalty=args.rep)
-    if args.greedy:
-        kwargs.update(temperature=0.01, top_k=1, top_p=1.0)
+    if not Path(args.checkpoint).exists():
+        raise SystemExit(
+            f"Checkpoint tidak ditemukan: {args.checkpoint}\n"
+            "Latih dulu di Kaggle/GPU, lalu unduh checkpoints/fozan_mini_meme.pt.")
 
-    print(f"Fozan Mini dimuat | {engine.describe()}")
-    one_shot = " ".join(args.question).strip()
-    if one_shot:
-        print(f"Kamu  : {one_shot}")
-        print(f"Fozan : {engine.answer(one_shot, **kwargs)}")
+    engine = ChatEngine(args.checkpoint, device=args.device)
+    print(f"Fozan Mini Meme v1.0 | {engine.describe()}")
+    print("Perintah: /exit untuk keluar, /reset untuk mulai topik baru.\n")
+
+    def answer(text: str) -> str:
+        return engine.answer(
+            text, temperature=args.temperature, top_k=args.top_k,
+            top_p=args.top_p, max_new_tokens=args.max_new_tokens,
+            repetition_penalty=args.repetition_penalty)
+
+    if args.question:
+        print(f"Kamu : {args.question}")
+        print(f"Fozan: {answer(args.question)}")
         return
 
-    print("Ketik 'keluar' untuk berhenti.\n")
     while True:
         try:
-            user = input("Kamu  : ").strip()
+            text = input("Kamu : ").strip()
         except (EOFError, KeyboardInterrupt):
+            print()
             break
-        if not user:
+        if not text:
             continue
-        if user.lower() in {"keluar", "exit", "quit"}:
+        if text.lower() in {"/exit", "/quit", "exit", "quit"}:
             break
-        print(f"Fozan : {engine.answer(user, **kwargs)}\n")
+        if text.lower() == "/reset":
+            print("(topik direset; riwayat tidak disimpan)\n")
+            continue
+        try:
+            reply = answer(text)
+        except Exception as exc:  # noqa: BLE001
+            print(f"  (gagal menghasilkan jawaban: {exc})")
+            continue
+        print(f"Fozan: {reply}\n")
 
 
 if __name__ == "__main__":

@@ -1,26 +1,72 @@
 """
 fozan/data.py — parsing dataset, split train/val, dan pembentukan batch.
 
-Prinsip: satu definisi split dipakai oleh finetune.py DAN evaluate.py,
+Prinsip: satu definisi split dipakai oleh build dataset, finetune, dan eval,
 sehingga angka val loss di log benar-benar berasal dari data yang tidak
-dilihat model (versi lama memakai dua split berbeda: rng(42) di finetune,
-"10% terakhir" di evaluate).
+dilihat model. `load_group_split()` membaca manifest yang ditulis
+scripts/build_meme_dataset.py; jangan menghitung ulang split dari subset SFT.
+
+`extra_documents()` membaca data/extra/*.txt — teks tambahan di luar pasangan
+USER/ASSISTANT yang hanya dipakai untuk korpus BPE & pretraining, tidak pernah
+masuk SFT.
 """
 from __future__ import annotations
 
+import json
 import random
 import re
 from pathlib import Path
 
 import torch
 
-from .config import DATASET_DIR, ModelConfig, SPLIT_SEED, VAL_FRACTION
+from .config import (DATASET_DIR, EXTRA_DIR, ModelConfig, SPLIT_SEED,
+                     VAL_FRACTION)
 from .tokenizer import Tokenizer
 
 BLOCK_SEP = "=" * 60
 
-# USER: ... (newline) ASSISTANT: ...
-PAIR_RE = re.compile(r"^USER:\s*(.+?)\s*ASSISTANT:\s*(.+?)\s*$", re.S | re.M)
+# Penanda grup opsional: semua pasangan dari meme yang sama memakai GROUP
+# yang sama, sehingga split train/val bisa dilakukan per-meme (bukan per
+# pasangan) dan validasi tidak pernah melihat meme yang sama sekali.
+GROUP_RE = re.compile(r"^GROUP:[ \t]*(\S+)[ \t]*$", re.M)
+
+# Segmen blok: dari "USER:" sampai "ASSISTANT:" lalu sampai akhir segmen
+# (atau USER: berikutnya). Jawaban boleh multi-baris di sumber dan dirapikan
+# jadi satu baris. Regex lama v2 memakai '$' (re.M) sehingga jawaban
+# multi-baris TERPOTONG di akhir baris pertamanya — bug yang baru ketahuan
+# di v3 lewat tools/check_dataset.py.
+PAIR_RE = re.compile(r"^USER:[ \t]*(.+?)[ \t]*\nASSISTANT:[ \t]*(.+)\Z", re.S)
+
+
+def _take_group(block: str):
+    """Ambil GROUP pertama dari satu blok dan buang barisnya."""
+    m = GROUP_RE.search(block)
+    group = m.group(1) if m else None
+    if m:
+        block = GROUP_RE.sub("", block, count=1)
+    return group, block
+
+
+def _pairs_from_block(block: str):
+    """Ambil pasangan USER/ASSISTANT dari satu blok (boleh lebih dari satu).
+
+    Jawaban multi-baris digabung: spasi berlebih dipangkas, newline jadi
+    spasi — supaya format jawaban tetap SATU BARIS (chat berhenti di
+    newline, jadi jawaban latihan tidak boleh mengandung newline di tengah).
+    """
+    block = GROUP_RE.sub("", block).strip()
+    if not block:
+        return
+    for seg in re.split(r"(?=^USER:)", block, flags=re.M):
+        seg = seg.strip()
+        if not seg:
+            continue
+        m = PAIR_RE.match(seg)
+        if m:
+            user = " ".join(m.group(1).split())
+            assistant = " ".join(m.group(2).split())
+            if user and assistant:
+                yield user, assistant
 
 
 # --------------------------------------------------------------------------- #
@@ -33,16 +79,24 @@ def dataset_files():
     return files
 
 
+def parse_dataset_records(path: Path):
+    """Semua pasangan + GROUP opsional dari satu file.
+
+    Mengembalikan list (group, user, assistant). group bernilai None untuk
+    dataset lama yang tidak punya penanda GROUP.
+    """
+    text = Path(path).read_text(encoding="utf-8")
+    records = []
+    for block in text.split(BLOCK_SEP):
+        group, body = _take_group(block)
+        for user, assistant in _pairs_from_block(body):
+            records.append((group, user, assistant))
+    return records
+
+
 def parse_dataset(path: Path):
     """Ambil semua pasangan USER/ASSISTANT dari satu file dataset."""
-    text = Path(path).read_text(encoding="utf-8")
-    pairs = []
-    for block in text.split(BLOCK_SEP):
-        for m in PAIR_RE.finditer(block.strip()):
-            user, assistant = m.group(1).strip(), m.group(2).strip()
-            if user and assistant:
-                pairs.append((user, assistant))
-    return pairs
+    return [(u, a) for _, u, a in parse_dataset_records(path)]
 
 
 def load_examples(paths=None):
@@ -55,16 +109,48 @@ def load_examples(paths=None):
     return pairs
 
 
+def load_examples_grouped(paths=None):
+    """Seperti load_examples, tapi ikut mengembalikan id grup per pasangan.
+
+    Dataset tanpa penanda GROUP tetap bisa dipakai: semua grup bernilai None
+    dan pemanggil otomatis memakai split per-pasangan yang lama.
+    """
+    paths = paths or dataset_files()
+    pairs, groups = [], []
+    for p in paths:
+        for group, user, assistant in parse_dataset_records(p):
+            pairs.append((user, assistant))
+            groups.append(group)
+    if not pairs:
+        raise SystemExit("Tidak ada pasangan USER/ASSISTANT ditemukan.")
+    return pairs, groups
+
+
 def raw_documents(paths=None):
-    """Dokumen teks mentah untuk pretraining: header dibuang, per blok."""
+    """Dokumen teks mentah untuk pretraining: header & GROUP dibuang, per blok."""
     paths = paths or dataset_files()
     docs = []
     for p in paths:
         text = Path(p).read_text(encoding="utf-8").split(BLOCK_SEP, 1)[-1]
         for block in text.split(BLOCK_SEP):
-            block = block.strip()
+            block = GROUP_RE.sub("", block).strip()
             if block:
                 docs.append(block)
+    return docs
+
+
+def extra_documents():
+    """Teks tambahan dari data/extra/*.txt (satu file = satu dokumen).
+
+    Tidak dipakai SFT; hanya memperkaya statistik BPE dan korpus pretraining.
+    """
+    if not EXTRA_DIR.exists():
+        return []
+    docs = []
+    for p in sorted(EXTRA_DIR.glob("*.txt")):
+        text = p.read_text(encoding="utf-8").strip()
+        if text:
+            docs.append(text)
     return docs
 
 
@@ -83,12 +169,71 @@ def split_examples(pairs, val_fraction=VAL_FRACTION, seed=SPLIT_SEED):
     return train, val
 
 
+def split_group_ids(groups, val_fraction=VAL_FRACTION, seed=SPLIT_SEED):
+    """Bagi id grup unik menjadi (train_groups, val_groups).
+
+    Grup berawalan "core-" selalu masuk train (contoh obrolan inti yang
+    harus dipelajari model). Grup lain diacak deterministik.
+    """
+    unique = sorted({g for g in groups if g})
+    forced = {g for g in unique if g.startswith("core-")}
+    candidates = [g for g in unique if g not in forced]
+    order = list(candidates)
+    random.Random(seed).shuffle(order)
+    n_val = int(round(len(unique) * val_fraction)) if candidates else 0
+    n_val = max(0, min(n_val, len(candidates) - 1))
+    val_groups = set(order[:n_val])
+    return set(unique) - val_groups, val_groups
+
+
+def load_group_split(path):
+    """Baca manifest split per-grup (ditulis scripts/build_meme_dataset.py).
+
+    Manifest adalah SATU sumber kebenaran: data SFT hanya memuat grup yang
+    punya pasangan, sedangkan build menyimpan split dari seluruh baris. Tanpa
+    manifest, split finetune bisa bergeser dan tugas evaluasi held-out bocor
+    ke training.
+    """
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    train = {str(g) for g in data.get("train", [])}
+    val = {str(g) for g in data.get("val", [])}
+    if not train or not val:
+        raise ValueError(f"manifest split tidak lengkap: {path}")
+    overlap = train & val
+    if overlap:
+        raise ValueError(f"manifest split tumpang tindih: {sorted(overlap)[:5]}")
+    return train, val
+
+
+def split_grouped_examples(pairs, groups, val_fraction=VAL_FRACTION,
+                           seed=SPLIT_SEED):
+    """Split per grup: semua pasangan dari meme yang sama masuk sisi yang sama.
+
+    Dataset tanpa GROUP memakai split per-pasangan lama agar kompatibel.
+    Ini mencegah kebocoran yang paling berbahaya di dataset sintetis:
+    beberapa pertanyaan dari meme yang sama muncul di train dan val sekaligus.
+    """
+    if len(pairs) != len(groups):
+        raise ValueError("jumlah pairs dan groups harus sama")
+    if not any(groups):
+        return split_examples(pairs, val_fraction, seed)
+
+    resolved = [g if g else f"__row_{i}" for i, g in enumerate(groups)]
+    train_groups, val_groups = split_group_ids(resolved, val_fraction, seed)
+    train = [p for p, g in zip(pairs, resolved) if g in train_groups]
+    val = [p for p, g in zip(pairs, resolved) if g in val_groups]
+    if not val:
+        raise SystemExit(
+            "Split grup menghasilkan validasi kosong. Tambah data atau "
+            "turunkan --val-fraction.")
+    return train, val
+
+
 def split_documents(docs, val_fraction=VAL_FRACTION, seed=SPLIT_SEED):
     """Split per dokumen, bukan per posisi karakter.
 
-    Split per posisi (versi lama) membuat data validasi selalu ekor korpus =
-    topik yang berbeda total, jadi val loss mengukur "beda topik", bukan
-    "kemampuan menggeneralisasi".
+    Split per posisi membuat data validasi selalu ekor korpus = topik yang
+    berbeda total, jadi val loss mengukur "beda topik", bukan generalisasi.
     """
     order = list(range(len(docs)))
     random.Random(seed).shuffle(order)
@@ -111,10 +256,8 @@ def encode_text(tokenizer: Tokenizer, text: str) -> torch.Tensor:
 def chat_stream(pairs, tokenizer: Tokenizer) -> torch.Tensor:
     """Korpus pretraining dalam FORMAT CHAT yang sama dengan fine-tuning.
 
-    Dulu pretraining membaca teks mentah ("USER: ... ASSISTANT: ..."), lalu
-    fine-tuning memakai token <USER>/<ASST>/<END> yang embedding-nya masih
-    acak. Sekarang pretraining melihat urutan token yang identik dengan
-    fine-tuning, jadi checkpoint awalnya sudah tahu format & gaya jawaban.
+    Pretraining melihat urutan token identik dengan fine-tuning, jadi
+    checkpoint awalnya sudah tahu format & gaya jawaban.
     """
     ids = []
     for user, assistant in pairs:
@@ -124,13 +267,16 @@ def chat_stream(pairs, tokenizer: Tokenizer) -> torch.Tensor:
     return torch.tensor(ids, dtype=torch.long)
 
 
+def docs_stream(docs, tokenizer: Tokenizer) -> torch.Tensor:
+    """Dokumen teks mentah (data/extra) -> stream token, dipisah newline ganda."""
+    return encode_text(tokenizer, "\n\n".join(docs))
+
+
 def batch_windows(data: torch.Tensor, batch_size, block_size, device="cpu"):
     """Batch teks kontinu (pretraining): window acak, target geser 1.
 
     Mengembalikan (x, y, mask) seperti batch fine-tuning. Di pretraining semua
     token adalah target, jadi mask=None (loss dihitung di semua posisi).
-    Dulu fungsi ini mengembalikan 2 nilai saja, sehingga `run_training` yang
-    membongkar 3 nilai gagal: ValueError: not enough values to unpack.
     """
     if len(data) <= block_size + 1:
         raise SystemExit(
@@ -144,10 +290,8 @@ def batch_windows(data: torch.Tensor, batch_size, block_size, device="cpu"):
 def encode_examples(pairs, tokenizer: Tokenizer, block_size: int):
     """Encode SEMUA contoh sekali di awal (bukan tiap batch).
 
-    Versi lama meng-encode ulang tiap batch (~12.000 kali untuk 1500 step)
-    padahal hasilnya selalu sama. Selain itu contoh yang lebih panjang dari
-    konteks DIBUANG DIAM-DIAM di versi lama (29% dataset!). Sekarang:
-    contoh yang tidak muat dilaporkan, lalu berhenti dengan pesan jelas.
+    Contoh yang tidak muat konteks dilaporkan dan training berhenti dengan
+    pesan jelas — tidak ada lagi contoh terbuang diam-diam.
     """
     items, too_long = [], []
     for user, assistant in pairs:
@@ -181,12 +325,7 @@ def pad_batch(chunk, pad_id):
 
 
 def sample_batch(items, batch_size, rng, pad_id):
-    """Ambil satu window berurutan dari daftar yang sudah diurutkan per panjang.
-
-    Bucketing: window berurutan berisi contoh sepanjang mirip -> padding
-    minimal. Tidak ada encode ulang, tidak ada contoh terbuang, dan tidak ada
-    loop tak berujung saat banyak contoh terlalu panjang.
-    """
+    """Ambil satu window berurutan dari daftar yang sudah diurutkan per panjang."""
     n = len(items)
     batch_size = min(batch_size, n)
     start = rng.randint(0, n - batch_size)
@@ -194,11 +333,7 @@ def sample_batch(items, batch_size, rng, pad_id):
 
 
 def fixed_windows(data: torch.Tensor, block_size, n=8, device="cpu"):
-    """n window validasi TETAP, tersebar merata di korpus.
-
-    Dipakai pretraining: val loss deterministik dan murah (batch 1), bukan
-    window acak yang berubah tiap evaluasi.
-    """
+    """n window validasi TETAP, tersebar merata di korpus."""
     if len(data) <= block_size + 1:
         raise SystemExit(
             f"korpus validasi {len(data)} token < block_size {block_size}+1")
@@ -207,8 +342,6 @@ def fixed_windows(data: torch.Tensor, block_size, n=8, device="cpu"):
     stride = max(1, max_start // max(n, 1))
     batches = []
     for i in range(n):
-        # clamp: window terakhir dulu bisa terpotong kalau stride membulat,
-        # sehingga batch validasi lebih pendek dari window yang lain.
         start = min(i * stride, max_start)
         chunk = data[start:start + span]
         batches.append((chunk[:-1].unsqueeze(0).to(device),
@@ -219,11 +352,8 @@ def fixed_windows(data: torch.Tensor, block_size, n=8, device="cpu"):
 def epoch_batches(items, batch_size, rng, pad_id):
     """Satu epoch penuh: SETIAP contoh masuk tepat satu kali.
 
-    `sample_batch` lama mengambil window acak dari daftar terurut panjang,
-    sehingga sebagian contoh bisa muncul berkali-kali sementara yang lain
-    tidak pernah terlihat dalam satu epoch. Di sini urutan diacak, diurutkan
-    per panjang di dalam potongan 32 (padding minimal), lalu dibatch penuh
-    dan urutan batch-nya diacak lagi.
+    Urutan diacak, diurutkan per panjang di dalam potongan 32 (padding
+    minimal), lalu dibatch penuh dan urutan batch-nya diacak lagi.
     """
     n = len(items)
     if n == 0:
@@ -241,8 +371,7 @@ def epoch_batches(items, batch_size, rng, pad_id):
 
 
 def fixed_batches(items, batch_size, pad_id):
-    """Batch validasi tetap (deterministik) — val loss tidak berubah-ubah
-    hanya karena batch-nya diacak."""
+    """Batch validasi tetap (deterministik)."""
     batch_size = max(1, min(batch_size, len(items)))
     return [pad_batch(items[i:i + batch_size], pad_id)
             for i in range(0, len(items), batch_size)]
@@ -257,11 +386,14 @@ def sort_by_length(items):
 # --------------------------------------------------------------------------- #
 def describe(pairs, tokenizer: Tokenizer, cfg: ModelConfig):
     lens = [len(tokenizer.encode_example(u, a)[0]) + 1 for u, a in pairs]
+    chars = [len(u) + len(a) for u, a in pairs]
     return {
         "contoh": len(pairs),
         "token_terpendek": min(lens),
         "token_rata2": round(sum(lens) / len(lens)),
         "token_terpanjang": max(lens),
+        "char_rata2": round(sum(chars) / len(chars)),
+        "kompresi": round(sum(chars) / max(1, sum(lens)), 2),
         "konteks_model": cfg.block_size,
         "muat_semua": max(lens) <= cfg.block_size,
     }

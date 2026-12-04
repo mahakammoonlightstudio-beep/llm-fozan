@@ -1,20 +1,23 @@
 """
 fozan/model.py — FozanGPT: decoder transformer kecil yang dirancang untuk CPU.
 
+Arsitektur ini dibawa utuh dari v2 (sudah terbukti stabil di lr 1e-3 pada
+CPU i3-1215U tanpa spike loss); yang berubah di v3 hanyalah vocab-nya —
+sekarang subword BPE, bukan char-level.
+
 Semua pilihan arsitektur punya alasan terukur, bukan tren:
 
   RoPE          positional encoding bawaan di rotasi q/k -> 0 parameter posisi,
-                tidak ada tabel yang harus dicocokkan ke block_size (bug
-                `fix_ckpt.py` di versi lama lahir dari tabel posisi itu).
-  GQA          4 query head memakai 2 KV head -> proyeksi KV & KV-cache
+                tidak ada tabel yang harus dicocokkan ke block_size.
+  GQA           4 query head memakai 2 KV head -> proyeksi KV & KV-cache
                 separuh, decode lebih cepat, kualitas hampir sama.
   SwiGLU        gate * up lalu down, 8/3 x dim -> kualitas per parameter lebih
                 baik daripada MLP GELU 4x pada budget param yang sama.
   RMSNorm       tanpa mean/bias -> lebih murah dari LayerNorm.
   QK-norm       q dan k dinormalisasi per head sebelum RoPE -> training stabil
-                di lr 1e-3 tanpa loss meledak (log lama sempat naik-turun).
+                di lr 1e-3 tanpa loss meledak.
   Zero-scale    proyeksi residual di-init lebih kecil -> tidak ada spike awal.
-  Weight tying  embedding input = output head -> ~12 ribu parameter gratis.
+  Weight tying  embedding input = output head -> vocab besar hemat banyak param.
   Tanpa bias    semua Linear bias=False -> lebih sedikit param, lebih cache-friendly.
   SDPA          F.scaled_dot_product_attention (kernel fused PyTorch).
   KV-cache      generate tidak menghitung ulang konteks tiap token.
@@ -39,9 +42,8 @@ _HAS_FUSED_RMS = hasattr(F, "rms_norm")
 class RMSNorm(nn.Module):
     """RMSNorm. Pakai kernel fused F.rms_norm kalau tersedia.
 
-    Versi manual (`x.pow(2).mean(-1)`) memakan ~6 ms dari 34 ms forward di
-    i3-1215U karena menghasilkan 3 tensor elementwise per panggilan; kernel
-    fused memotongnya jadi satu panggilan.
+    Versi manual (`x.pow(2).mean(-1)`) menghasilkan 3 tensor elementwise per
+    panggilan; kernel fused memotongnya jadi satu panggilan.
     """
 
     def __init__(self, dim: int, eps: float = 1e-6):
@@ -174,6 +176,13 @@ class FozanGPT(nn.Module):
 
     # ---------------- forward ----------------
     def forward(self, idx, targets=None, loss_mask=None, past=None, return_kv=False):
+        """past hanya untuk decode SATU token per langkah (kontrak generate).
+
+        Dengan past, perhatian dipakai bebas (is_causal=False) karena benar
+        hanya untuk T=1: token baru boleh melihat seluruh cache. Untuk blok
+        T>1 setelah past, causal dengan offset tidak bisa diekspresikan
+        is_causal=True — jangan gunakan jalur itu (lihat tests/smoke_test.py).
+        """
         B, T = idx.shape
         pos0 = 0 if past is None else past[0][0].shape[2]
         if pos0 + T > self.cfg.block_size:
